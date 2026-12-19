@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Worldcrown</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&family=Cinzel:wght@700;900&display=swap" rel="stylesheet">
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<header id="top" style="visibility:hidden">
+  <div class="crest">
+    <svg class="shield" viewBox="0 0 32 38" aria-hidden="true"><path id="shieldfill" d="M16 1 30 6v12c0 9-6 15-14 19C8 33 2 27 2 18V6z"/><path d="M16 5 26 9v9c0 6-4 11-10 14" fill="none" stroke="#ffffff55" stroke-width="2"/></svg>
+    <div><b id="me"></b><small><span id="turnlbl">Turn 1</span>, <span id="share">0%</span> of the world</small></div>
+  </div>
+  <div class="treasury" id="treasury" role="button" tabindex="0" aria-label="Gold, open Economy" data-act="economy">
+    <svg class="coinsvg" viewBox="0 0 40 40" aria-hidden="true"><defs><radialGradient id="cg" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff3b8"/><stop offset=".45" stop-color="#f5b82e"/><stop offset="1" stop-color="#9a6508"/></radialGradient></defs><circle cx="20" cy="20" r="18" fill="url(#cg)" stroke="#6b4304" stroke-width="2"/><circle cx="20" cy="20" r="13" fill="none" stroke="#7a4e06" stroke-width="1.5" opacity=".7"/><path d="M12 25h16l1.5-10-5 4-4.5-7-4.5 7-5-4z" fill="#7a4e06" opacity=".85"/></svg>
+    <div><b id="gold">0</b><small id="inc">+0 per turn</small></div>
+    <span id="gpop"></span>
+  </div>
+</header>
+<main id="mapwrap">
+  <svg id="map" aria-label="World map"><defs>
+    <pattern id="waves" width="60" height="30" patternUnits="userSpaceOnUse"><path d="M0 22q7.5-6 15 0t15 0 15 0 15 0" fill="none" stroke="#ffffff" stroke-opacity=".05" stroke-width="1.5"/><path d="M-15 8q7.5-6 15 0t15 0 15 0 15 0 15 0" fill="none" stroke="#ffffff" stroke-opacity=".03" stroke-width="1.2"/></pattern>
+    <radialGradient id="vig" cx="50%" cy="45%" r="70%"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+  </defs><g id="world"></g></svg>
+  <div class="zoom"><button data-act="zin" aria-label="Zoom in">+</button><button data-act="zout" aria-label="Zoom out">&minus;</button><button data-act="home" aria-label="Show my empire">&#9673;</button></div>
+  <button class="fab" id="endturn" data-act="endturn" hidden><span>End turn</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l10 7-10 7z" fill="currentColor"/></svg></button>
+  <div id="toast" role="status"></div>
+</main>
+<section id="panel"><h2>Worldcrown</h2><p>Loading the map&hellip;</p></section>
+<div id="modal" hidden></div>
+<script id="mapdata" type="application/json">/*MAP*/</script>
+<script>
+/*LOGIC*/
+</script>
+<script>
+/*UI*/
+</script>
+</body>
+</html>
