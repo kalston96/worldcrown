@@ -22,7 +22,8 @@ Anyone who wants a quick strategy game on their phone. No login, no personal dat
 - Real-world assets: farmland, oil, metals and tech hubs placed from real producing regions and big cities; coastal provinces have ports. 43 countries start landlocked.
 - Four economy sectors, levels 0 to 5, priced by country size: Agriculture (farm income, food feeds troops), Industry (oil and metals, cheaper recruits), Technology (tech hubs, +5% income per level), Trade (ports, exports, more deals; needs a port).
 - Trade deals with port nations pay both sides each turn; they end on attack or when a side loses its last port.
-- Economy screen opens from the gold coin, with a full income breakdown. Province build-ups (3 levels, +2 each).
+- Economy screen opens from the gold coin, with a full income breakdown.
+- The economy is country-wide: sectors are grown once for the whole country and every province, including newly captured ones, earns at those levels. Provinces are only captured, held and used to move troops (no per-province build-ups).
 - Computer rivals invest in sectors when their borders are safe and fight harder for ports when landlocked.
 - Win at 60% of provinces. Troop counts, icons and names appear only once a piece is big enough on screen to tap.
 

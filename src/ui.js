@@ -308,18 +308,17 @@ function resLine(rid) {
   return `<div class="res">${bits.map(b => `<span>${b}</span>`).join('')}</div>`;
 }
 function facts(rid) {
-  return `<div class="facts"><div><b class="num">${S.troops[rid]}</b><small>troops</small></div><div><b class="num">+${WC.regionIncome(S, rid)}</b><small>gold/turn</small></div><div><b class="num">${S.dev[rid]}/${WC.MAXDEV}</b><small>built up</small></div><div><b class="num">${WC.defMult(S, rid) > 1.2 ? 'x1.5' : 'x1.2'}</b><small>defence</small></div></div>${resLine(rid)}`;
+  return `<div class="facts"><div><b class="num">${S.troops[rid]}</b><small>troops</small></div><div><b class="num">+${WC.regionIncome(S, rid)}</b><small>gold/turn</small></div><div><b class="num">${WC.defMult(S, rid) > 1.2 ? 'x1.5' : 'x1.2'}</b><small>defence</small></div></div>${resLine(rid)}`;
 }
 function panelOwn() {
-  const g = nat(S.player).gold, d = S.dev[sel], dc = WC.devCost(d), used = S.acted[sel], rc = WC.recruitCost(S, S.player);
+  const g = nat(S.player).gold, used = S.acted[sel], rc = WC.recruitCost(S, S.player);
   const foes = ADJ[sel].filter(x => S.owner[x] !== S.player).length;
   panel.innerHTML = `<h2><span class="dot" style="background:#f5b82e"></span>${REG[sel].n}${WC.defMult(S, sel) > 1.2 ? '<span class="tag">Capital</span>' : ''}${used ? '<span class="tag">Orders used</span>' : ''}</h2>
     ${facts(sel)}
     <div class="row">${btn('recruit', `Recruit +${WC.RECRUIT.n}`, `${COIN}${rc}`, 'gold', g < rc)}
-    ${btn('develop', 'Build up', d >= WC.MAXDEV ? 'Maxed' : `${COIN}${dc}, +2 per turn`, '', d >= WC.MAXDEV || g < dc)}
     ${btn('move', 'Move troops', used ? 'Used this turn' : 'To your neighbour', '', used || S.troops[sel] < 2 || !ADJ[sel].some(x => S.owner[x] === S.player))}</div>
-    <p>${used ? 'This province already acted. Recruiting and building still work.' : foes ? `Borders ${foes} foreign province${foes > 1 ? 's' : ''}. Tap a dashed one to attack.` : 'Safe inside your borders. Move troops to the front.'}</p>
-    <div class="row">${btn('economy', 'Economy', 'Grow farming, industry, tech or trade')}${btn('close', 'Done')}</div>`;
+    <p>${used ? 'This province already acted. Recruiting still works.' : foes ? `Borders ${foes} foreign province${foes > 1 ? 's' : ''}. Tap a dashed one to attack.` : 'Safe inside your borders. Move troops to the front.'}</p>
+    <div class="row">${btn('economy', 'Grow economy', 'For your whole country')}${btn('close', 'Done')}</div>`;
 }
 function panelForeign() {
   const oid = S.owner[sel], o = nat(oid), treaty = WC.treatyOn(S, oid);
@@ -424,7 +423,7 @@ function econHtml() {
     : `<p class="k">${e.ports ? 'No deals yet. Tap a nation that has a port and choose Trade deal.' : 'You need a port before anyone will trade with you. Take a coastal province.'}</p>`;
   return `<div class="banner"><h3>Treasury</h3><div class="k">${COIN}${n.gold} gold, ${e.total >= 0 ? '+' : ''}${e.total} per turn</div></div>
     <div class="k">Where your gold comes from</div>
-    ${line('Provinces', e.land, mineIds().length + ' provinces and their build-ups')}
+    ${line('Provinces', e.land, mineIds().length + ' provinces')}
     ${line(ICON.farm + ' Farmland', e.farm, e.farms + ' farm' + (e.farms === 1 ? '' : 's'))}
     ${line(ICON.oil + ' Oil and metals', e.ind, `${e.oil} oil, ${e.ore} metals`)}
     ${line(ICON.tech + ' Tech hubs', e.tech, e.hubs + ' hub' + (e.hubs === 1 ? '' : 's'))}
@@ -440,7 +439,7 @@ function econHtml() {
 const RULES = `<h3>How to play</h3><ul>
   <li><span class="dot" style="background:var(--gold)"></span><span>Your provinces are gold. Each earns gold every turn, more if it has farmland, oil, metals or a tech hub. Coastal provinces have ports.</span></li>
   <li><span class="dot" style="background:var(--gold)"></span><span>Tap your gold coin to open Economy. Grow Agriculture, Industry, Technology or Trade to earn more. Trade needs a port, so landlocked nations must take a coastal province first.</span></li>
-  <li><span class="dot" style="background:var(--gold)"></span><span>Troops cost upkeep, 1 gold per 10, but your farms feed some for free. Tap your province to recruit, build it up, or move troops next door. Each province gets one order (attack or move) per turn.</span></li>
+  <li><span class="dot" style="background:var(--gold)"></span><span>Troops cost upkeep, 1 gold per 10, but your farms feed some for free. Tap your province to recruit or move troops next door. Your economy is country-wide: every province you hold, old or newly captured, earns at your country's levels. Each province gets one order (attack or move) per turn.</span></li>
   <li><span class="dot" style="background:var(--red)"></span><span>Tap a neighbour to attack. Defenders fight at 1.2x, capitals at 1.5x. Check the win chance before you send.</span></li>
   <li><span class="dot" style="background:var(--teal)"></span><span>Trade deals pay both sides every turn until someone attacks. Gifts warm relations. Peace treaties stop attacks for 8 turns. Small, friendly nations can be annexed for gold.</span></li>
   <li><span class="dot" style="background:var(--gold)"></span><span>Win by holding ${Math.ceil(IDS.length * WC.WIN_SHARE)} of ${IDS.length} provinces. Lose if you lose them all. Your game saves on this device.</span></li></ul>
@@ -467,7 +466,6 @@ const ACT = {
   },
   close: () => { sel = null; render(); },
   recruit: () => { if (WC.recruit(S, sel)) { toast(`+${WC.RECRUIT.n} troops in ${REG[sel].n}`); afterChange(); } },
-  develop: () => { if (WC.develop(S, sel)) { toast(`${REG[sel].n} is built up to level ${S.dev[sel]}`, 'good'); afterChange(); } },
   move: () => { mode = 'move'; moveTo = null; render(); },
   cancelmove: () => { mode = 'play'; moveTo = null; render(); },
   domove: () => { if (WC.move(S, sel, moveTo, amount)) { toast(`Moved ${amount} troops to ${REG[moveTo].n}`); sel = moveTo; } mode = 'play'; moveTo = null; afterChange(); },

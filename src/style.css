@@ -72,7 +72,7 @@ h1,h2,h3,.num,button,.chip{font-family:"Barlow Condensed",Barlow,system-ui,sans-
 #panel h2{margin:0;font-size:25px;letter-spacing:.01em;line-height:1.05;display:flex;align-items:center;gap:8px}
 #panel p{margin:6px 0;color:var(--mute);font-size:15px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
 .facts div{background:var(--panel2);border-radius:10px;padding:6px 8px}
 .facts b{display:block;font:600 20px/1.1 "Barlow Condensed"}
 .facts small{color:var(--mute);font-size:12px}
