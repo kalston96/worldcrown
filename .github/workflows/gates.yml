@@ -1,0 +1,28 @@
+name: gates
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test tests/*.test.js
+      - run: python3 tools/build.py
+  docs-check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: PRD updated or PR says "PRD: no change"
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff --name-only "$BASE" HEAD | grep -q '^docs/PRD.md$'; then exit 0; fi
+          if printf '%s' "$BODY" | grep -q 'PRD: no change'; then exit 0; fi
+          echo 'Update docs/PRD.md or write "PRD: no change" in the PR description.'; exit 1
