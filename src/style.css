@@ -31,7 +31,8 @@ h1,h2,h3,.num,button,.chip{font-family:"Barlow Condensed",Barlow,system-ui,sans-
 .coin{display:inline-block;width:.85em;height:.85em;border-radius:50%;vertical-align:-.08em;margin-right:3px;background:radial-gradient(circle at 35% 30%,#fff3b8,#f5b82e 45%,#9a6508);box-shadow:inset 0 0 0 1px #6b4304}
 .dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block;border:1px solid #0006}
 #mapwrap{position:relative;flex:1;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,#123a57,var(--sea) 70%)}
-#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#map{position:absolute;left:-50%;top:-50%;width:200%;height:200%;touch-action:none;display:block;transform-origin:25% 25%;will-change:transform}
+#mapwrap::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:0;background:radial-gradient(70% 70% at 50% 45%,transparent 60%,#0000008c)}
 #map path.rg{stroke:var(--line);stroke-width:1;stroke-linejoin:round;transition:fill .35s}
 #map path.rg.mine{stroke:#ffe08a;stroke-width:1.4}
 #map .shadow path{fill:#01070d;opacity:.6}
@@ -136,3 +137,4 @@ input[type=range]{width:100%;height:36px;accent-color:var(--gold)}
 .pips i.on{background:var(--gold);border-color:#ffd968}
 @media (min-width:760px){#panel{max-height:40dvh}.card{align-self:center}}
 @media (prefers-reduced-motion:reduce){#endturn::after,.treasury.up,.treasury.down,#gpop.go{animation:none}#map path.flash{animation:none}#toast{transition:none}#map path.rg{transition:none}}
+.zoom,#endturn,#toast{z-index:1}

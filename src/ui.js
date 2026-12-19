@@ -53,35 +53,58 @@ MAP.sea.forEach(([a, b]) => {
 
 // ---------- pan and zoom ----------
 let lastK = 0, pinching = false;
-// Badges, icons and names only show once a piece is big enough on screen to read and tap.
+// Troop badges, icons and names show only where a piece is big enough on screen,
+// biggest pieces first, and never on top of each other.
 function labels() {
   const k = view.k, s = 1 / k * (k < 0.6 ? 0.8 : 1);
   lastK = k;
-  MAP.r.forEach(r => {
+  const order = MAP.r.slice().sort((a, b) => b.sz - a.sz), taken = new Set(), names = new Set();
+  const cell = (x, y, cw, ch) => Math.floor(x * k / cw) + ':' + Math.floor(y * k / ch);
+  const free = (set, r, cw, ch) => {
+    const cx = Math.floor(r.x * k / cw), cy = Math.floor(r.y * k / ch);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (set.has((cx + i) + ':' + (cy + j))) return false;
+    return true;
+  };
+  order.forEach(r => {
     const px = r.sz * k, keep = r.id === sel || r.id === moveTo || r.id === atkFrom;
-    const showB = !!S && (px >= 18 || keep), showN = px >= 70, showI = px >= 40;
+    const showB = !!S && (keep || (px >= 34 && free(taken, r, 34, 34)));
+    if (showB) taken.add(cell(r.x, r.y, 34, 34));
+    const showN = px >= 90 && free(names, r, 110, 26);
+    if (showN) names.add(cell(r.x, r.y, 110, 26));
+    const showI = showB && px >= 64;
     const g = B[r.id];
     if (showB) g.setAttribute('transform', `translate(${r.x},${r.y}) scale(${s})`);
     if (g.style.display !== (showB ? '' : 'none')) g.style.display = showB ? '' : 'none';
-    if (showN) N[r.id].setAttribute('transform', `translate(${r.x},${r.y + 32 / k}) scale(${1 / k})`);
+    if (showN) N[r.id].setAttribute('transform', `translate(${r.x},${r.y + (showB ? 32 : 0) / k}) scale(${1 / k})`);
     if (N[r.id].style.display !== (showN ? '' : 'none')) N[r.id].style.display = showN ? '' : 'none';
     if (RS[r.id]) {
-      if (showI) RS[r.id].setAttribute('transform', `translate(${r.x},${r.y + (showB ? 21 : 0) / k}) scale(${1 / k})`);
+      if (showI) RS[r.id].setAttribute('transform', `translate(${r.x},${r.y + 21 / k}) scale(${1 / k})`);
       if (RS[r.id].style.display !== (showI ? '' : 'none')) RS[r.id].style.display = showI ? '' : 'none';
     }
   });
 }
-function applyView() {
+// The svg is twice the size of the screen (half a screen of margin all round), so a swipe can
+// slide it with a cheap CSS transform and only redraw once the finger lifts.
+function clampView(v) {
   const W = wrap.clientWidth, H = wrap.clientHeight;
   const minK = Math.min(W / MAP.w, H / MAP.h) * 0.9;
-  view.k = Math.max(minK, Math.min(MAXK, view.k));
-  const mw = MAP.w * view.k, mh = MAP.h * view.k;
-  view.x = mw < W ? (W - mw) / 2 : Math.min(60, Math.max(W - mw - 60, view.x));
-  view.y = mh < H ? (H - mh) / 2 : Math.min(60, Math.max(H - mh - 60, view.y));
-  world.setAttribute('transform', `translate(${view.x},${view.y}) scale(${view.k})`);
-  if (pinching) { gBd.style.display = gNm.style.display = gRs.style.display = 'none'; return; }
-  gBd.style.display = gNm.style.display = gRs.style.display = '';
+  v.k = Math.max(minK, Math.min(MAXK, v.k));
+  const mw = MAP.w * v.k, mh = MAP.h * v.k;
+  v.x = mw < W ? (W - mw) / 2 : Math.min(60, Math.max(W - mw - 60, v.x));
+  v.y = mh < H ? (H - mh) / 2 : Math.min(60, Math.max(H - mh - 60, v.y));
+  return v;
+}
+function applyView() {
+  clampView(view);
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  world.setAttribute('transform', `translate(${view.x + W / 2},${view.y + H / 2}) scale(${view.k})`);
+  svg.style.transform = '';
   if (view.k !== lastK) labels();
+}
+// Show where the map is heading during a gesture without redrawing it.
+function preview(v) {
+  const f = v.k / view.k;
+  svg.style.transform = `translate(${v.x - view.x * f}px,${v.y - view.y * f}px) scale(${f})`;
 }
 function zoomAt(f, cx, cy) {
   const k2 = Math.max(0.05, Math.min(MAXK, view.k * f));
@@ -89,7 +112,7 @@ function zoomAt(f, cx, cy) {
 }
 function fitTo(ids, pad) {
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  ids.forEach(id => { const r = REG[id], h = r.sz / 2, b = { x: r.x - h, y: r.y - h, width: r.sz, height: r.sz }; x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); });
+  ids.forEach(id => { const r = REG[id], h = r.sz / 2; x0 = Math.min(x0, r.x - h); y0 = Math.min(y0, r.y - h); x1 = Math.max(x1, r.x + h); y1 = Math.max(y1, r.y + h); });
   const W = wrap.clientWidth, H = wrap.clientHeight; pad = pad || 120;
   view.k = Math.min(W / (x1 - x0 + pad), H / (y1 - y0 + pad), 8);
   view.x = W / 2 - (x0 + x1) / 2 * view.k; view.y = H / 2 - (y0 + y1) / 2 * view.k; applyView();
@@ -101,32 +124,46 @@ function homeIds() {
   return near.length ? near : mine;
 }
 function fitWorld() { view.k = 0.01; applyView(); }
-const ptrs = new Map(); let down = null, pinch = null;
+const ptrs = new Map(); let down = null, pinch = null, live = null;
+const local = e => { const r = wrap.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 svg.addEventListener('pointerdown', e => {
-  svg.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (ptrs.size === 1) down = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, t: Date.now(), id: e.target.getAttribute && e.target.getAttribute('data-id'), moved: false };
-  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), k: view.k }; pinching = true; if (down) down.moved = true; }
+  svg.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, local(e));
+  if (ptrs.size === 1) down = { ...local(e), t: Date.now(), id: e.target.getAttribute && e.target.getAttribute('data-id'), moved: false };
+  if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()], base = live || view;
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, v: { ...base } };
+    pinching = true; if (down) down.moved = true;
+  }
 });
 svg.addEventListener('pointermove', e => {
   if (!ptrs.has(e.pointerId)) return;
-  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  const r = svg.getBoundingClientRect();
+  ptrs.set(e.pointerId, local(e));
   if (ptrs.size === 2 && pinch) {
-    const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-    zoomAt(pinch.k * d / pinch.d / view.k, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
-  } else if (down) {
-    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    const [a, b] = [...ptrs.values()], f = Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, p = pinch.v;
+    const k2 = Math.max(0.05, Math.min(MAXK, p.k * f)), g = k2 / p.k;
+    live = clampView({ k: k2, x: mx - (pinch.mx - p.x) * g, y: my - (pinch.my - p.y) * g });
+    preview(live);
+  } else if (down && !pinch) {
+    const q = local(e), dx = q.x - down.x, dy = q.y - down.y;
     if (Math.hypot(dx, dy) > 8) down.moved = true;
-    if (down.moved) { view.x = down.vx + dx; view.y = down.vy + dy; applyView(); }
+    if (down.moved) { live = clampView({ k: view.k, x: view.x + dx, y: view.y + dy }); preview(live); }
   }
 });
+function commit() { if (live) { view.x = live.x; view.y = live.y; view.k = live.k; live = null; } applyView(); }
 function endPtr(e) {
   ptrs.delete(e.pointerId);
-  if (ptrs.size < 2 && pinch) { pinch = null; pinching = false; applyView(); }
-  if (ptrs.size === 0 && down) { if (!down.moved && down.id) tap(down.id); down = null; }
+  if (ptrs.size < 2 && pinch) { pinch = null; pinching = false; }
+  if (ptrs.size === 0) {
+    if (down && !down.moved && down.id) tap(down.id);
+    down = null; commit();
+  } else if (ptrs.size === 1 && down) {
+    // one finger left after a pinch: carry on panning from where things are now
+    commit(); const [q] = [...ptrs.values()]; down = { ...q, moved: true };
+  }
 }
-svg.addEventListener('pointerup', endPtr); svg.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); down = null; if (pinch) { pinch = null; pinching = false; applyView(); } });
-svg.addEventListener('wheel', e => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+svg.addEventListener('pointerup', endPtr);
+svg.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); if (ptrs.size === 0) { down = null; pinch = null; pinching = false; commit(); } });
+svg.addEventListener('wheel', e => { e.preventDefault(); const q = local(e); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, q.x, q.y); }, { passive: false });
 new ResizeObserver(() => applyView()).observe(wrap);
 
 // ---------- helpers ----------
@@ -215,7 +252,9 @@ function paint() {
   });
   if (S && !LAST._badges) { LAST._badges = 1; lastK = 0; applyView(); }
   if (!S && LAST._badges) { LAST._badges = 0; lastK = 0; applyView(); }
-  if (sel && B[sel] && B[sel].style.display === 'none') { lastK = 0; applyView(); }
+  if (S && sel && B[sel] && B[sel].style.display === 'none') {
+    const r = REG[sel], k = view.k; B[sel].setAttribute('transform', `translate(${r.x},${r.y}) scale(${1 / k * (k < 0.6 ? 0.8 : 1)})`); B[sel].style.display = '';
+  }
   if (S) {
     const p = nat(S.player), inc = WC.income(S, S.player), mine = mineIds().length;
     $('me').textContent = p.name;
