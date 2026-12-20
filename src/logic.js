@@ -1,7 +1,7 @@
 // Worldcrown game rules. Pure logic: no DOM here, so tests can run it in Node.
 var WC = (function () {
   var RECRUIT = { n: 8, cost: 12 };
-  var MAXDEV = 3, MAXSEC = 5, GIFT = 25, TREATY_TURNS = 8, WIN_SHARE = 0.6;
+  var MAXSEC = 5, GIFT = 25, TREATY_TURNS = 8, WIN_SHARE = 0.6;
   var SECTORS = ['agri', 'ind', 'tech', 'trade'];
   var REG = {}, ADJ = {}, IDS = [], NAT = {};
   var rnd = Math.random;
@@ -14,7 +14,6 @@ var WC = (function () {
   }
   function homeOf(rid) { return REG[rid].nat; }
   function isCapital(rid) { return !!REG[rid].cap; }
-  function devCost(d) { return 20 + 15 * d; }
   // Growing a sector costs more across a bigger country.
   function secCost(l, size) { return Math.round((30 + 30 * l) * Math.max(1, (size || 1) / 6)); }
   function sectorCost(s, nid, k) { return secCost(s.nations[nid].sec[k], owned(s, nid).length); }
@@ -52,7 +51,7 @@ var WC = (function () {
     var e = { land: 0, farm: 0, ind: 0, tech: 0, trade: 0, deals: 0, ports: 0, farms: 0, oil: 0, ore: 0, hubs: 0 };
     mine.forEach(function (r) {
       var g = REG[r];
-      e.land += baseIncome(r) + 2 * s.dev[r];
+      e.land += baseIncome(r);
       if (g.port) e.ports++;
       if (g.res === 'farm') { e.farms++; e.farm += resYield(sec, 'farm'); }
       if (g.res === 'oil') { e.oil++; e.ind += resYield(sec, 'oil'); }
@@ -78,7 +77,7 @@ var WC = (function () {
   function upkeep(s, nid) { return econ(s, nid).upkeep; }
   // Gold per turn that one province adds for whoever owns it now.
   function regionIncome(s, rid) {
-    var o = s.nations[s.owner[rid]], g = REG[rid], v = baseIncome(rid) + 2 * s.dev[rid] + resYield(o.sec, g.res);
+    var o = s.nations[s.owner[rid]], g = REG[rid], v = baseIncome(rid) + resYield(o.sec, g.res);
     if (portsOf(s, o.id).length) v += (g.port ? 1 + o.sec.trade : 0) + (g.res ? o.sec.trade / 2 : 0);
     return Math.round(v * (1 + 0.05 * o.sec.tech));
   }
@@ -103,7 +102,7 @@ var WC = (function () {
   function treatyOn(s, nid) { var n = s.nations[nid]; return n && n.treaty > s.turn; }
 
   function newGame(playerNid) {
-    var s = { v: 3, ov: 0, turn: 1, player: playerNid, nations: {}, owner: {}, troops: {}, dev: {}, acted: {},
+    var s = { v: 3, ov: 0, turn: 1, player: playerNid, nations: {}, owner: {}, troops: {}, acted: {},
       asked: {}, askedT: {}, offers: [], deals: [], won: false, lost: false, keepGoing: false, last: null };
     var i = 0;
     Object.keys(NAT).forEach(function (nid) {
@@ -114,7 +113,7 @@ var WC = (function () {
     });
     IDS.forEach(function (rid) {
       var g = REG[rid];
-      s.owner[rid] = g.nat; s.troops[rid] = g.cap ? 5 + 3 * g.t : 3 + 2 * g.t; s.dev[rid] = 0; s.acted[rid] = false;
+      s.owner[rid] = g.nat; s.troops[rid] = g.cap ? 5 + 3 * g.t : 3 + 2 * g.t; s.acted[rid] = false;
     });
     s.nations[playerNid].gold += 10;
     return s;
@@ -142,7 +141,7 @@ var WC = (function () {
 
   function capture(s, rid, nid, troops, L) {
     var old = s.owner[rid], hadPort = portsOf(s, nid).length > 0;
-    setOwner(s, rid, nid); s.troops[rid] = troops; s.dev[rid] = Math.max(0, s.dev[rid] - 1); s.acted[rid] = true;
+    setOwner(s, rid, nid); s.troops[rid] = troops; s.acted[rid] = true;
     if (nid === s.player && REG[rid].port && !hadPort) L('You now hold a port in ' + REG[rid].n + '. Trade is open to you.', true, 'good');
     if (old && owned(s, old).length === 0 && s.nations[old].alive) {
       s.nations[old].alive = false;
@@ -176,11 +175,6 @@ var WC = (function () {
     var n = s.nations[s.owner[rid]], c = recruitCost(s, n.id);
     if (n.gold < c) return false;
     n.gold -= c; s.troops[rid] += RECRUIT.n; return true;
-  }
-  function develop(s, rid) {
-    var n = s.nations[s.owner[rid]], d = s.dev[rid];
-    if (d >= MAXDEV || n.gold < devCost(d)) return false;
-    n.gold -= devCost(d); s.dev[rid] = d + 1; return true;
   }
   function move(s, from, to, k) {
     if (s.acted[from] || s.owner[from] !== s.owner[to] || ADJ[from].indexOf(to) < 0) return false;
@@ -284,15 +278,10 @@ var WC = (function () {
           var v = secGain(s, n.id, k) / sectorCost(s, n.id, k);
           if (v > bv) { bv = v; best = ['sec', k]; }
         });
-        mine.forEach(function (r) {
-          if (s.dev[r] >= MAXDEV) return;
-          var v = 2 / devCost(s.dev[r]);
-          if (v > bv) { bv = v; best = ['dev', r]; }
-        });
       }
       if (best) {
-        var cost = best[0] === 'sec' ? sectorCost(s, n.id, best[1]) : devCost(s.dev[best[1]]);
-        if (n.gold >= cost) { if (best[0] === 'sec') upgrade(s, n.id, best[1]); else develop(s, best[1]); continue; }
+        var cost = sectorCost(s, n.id, best[1]);
+        if (n.gold >= cost) { upgrade(s, n.id, best[1]); continue; }
         if (n.gold < cost + recruitCost(s, n.id) * 2 && maxT < 1) break; // save up for it
       }
       if (n.gold >= recruitCost(s, n.id)) recruit(s, front[0] || mine[0]);
@@ -356,7 +345,7 @@ var WC = (function () {
     else if (x < 0.62) pay(income(s, s.player) * 0.5, 'Boom year: markets surge, +# gold.');
     else if (x < 0.78) { s.troops[r] += 6; L('Volunteers rally in ' + REG[r].n + ': +6 troops.', true, 'good'); }
     else if (x < 0.9 && mine.length > 2) { var lost = Math.floor(s.troops[r] * 0.25); s.troops[r] -= lost; L('Unrest in ' + REG[r].n + ': ' + lost + ' troops desert.', true, 'bad'); }
-    else if (s.dev[r] < MAXDEV) { s.dev[r]++; L('New roads in ' + REG[r].n + ': it builds up a level.', true, 'good'); }
+    else pay(income(s, s.player) * 0.4, 'Foreign investors arrive: +# gold.');
   }
 
   function checkEnd(s) {
@@ -401,13 +390,13 @@ var WC = (function () {
   }
 
   return { init: init, newGame: newGame, owned: owned, income: income, econ: econ, regionIncome: regionIncome, upkeep: upkeep,
-    power: power, troopsOf: troopsOf, devCost: devCost, secCost: secCost, sectorCost: sectorCost, secGain: secGain, canUpgrade: canUpgrade, upgrade: upgrade,
-    recruitCost: recruitCost, winChance: winChance, defMult: defMult, recruit: recruit, develop: develop, move: move,
+    power: power, troopsOf: troopsOf, secCost: secCost, sectorCost: sectorCost, secGain: secGain, canUpgrade: canUpgrade, upgrade: upgrade,
+    recruitCost: recruitCost, winChance: winChance, defMult: defMult, recruit: recruit, move: move,
     playerAttack: playerAttack, gift: gift, proposePeace: proposePeace, breakTreaty: breakTreaty, annexInfo: annexInfo,
     annex: annex, acceptOffer: acceptOffer, declineOffer: declineOffer, endTurn: endTurn, treatyOn: treatyOn, homeOf: homeOf,
     isCapital: isCapital, dealsOf: dealsOf, dealValue: dealValue, maxDeals: maxDeals, dealInfo: dealInfo, proposeDeal: proposeDeal, cancelDeal: cancelDeal,
     portsOf: portsOf, resYield: resYield, setOwner: setOwner,
     REG: function () { return REG; }, ADJ: function () { return ADJ; }, IDS: function () { return IDS; }, NAT: function () { return NAT; },
-    RECRUIT: RECRUIT, MAXDEV: MAXDEV, MAXSEC: MAXSEC, SECTORS: SECTORS, GIFT: GIFT, WIN_SHARE: WIN_SHARE };
+    RECRUIT: RECRUIT, MAXSEC: MAXSEC, SECTORS: SECTORS, GIFT: GIFT, WIN_SHARE: WIN_SHARE };
 })();
 if (typeof module !== 'undefined') module.exports = WC;

@@ -57,7 +57,7 @@ test('economy sectors pay, and deals pay both sides', () => {
   assert.ok(WC.dealInfo(s, 'egy').has);
 });
 
-test('recruit, build up and attack follow the rules', () => {
+test('recruit and attack follow the rules', () => {
   WC.init(MAP, seeded(5));
   const s = WC.newGame('mex');
   s.nations.mex.gold = 500;
@@ -65,7 +65,6 @@ test('recruit, build up and attack follow the rules', () => {
   const t0 = s.troops[src];
   assert.ok(WC.recruit(s, src));
   assert.strictEqual(s.troops[src], t0 + WC.RECRUIT.n);
-  assert.ok(WC.develop(s, src));
   s.troops[src] = 300;
   const tgt = WC.ADJ()[src].find(x => s.owner[x] !== 'mex');
   const r = WC.playerAttack(s, src, tgt, 250);
@@ -92,4 +91,14 @@ test('120 turns run without breaking numbers', () => {
   const alive = Object.values(s.nations).filter(n => n.alive).length;
   console.log('turn', s.turn, 'alive', alive, 'brazil provinces', WC.owned(s, 'bra').length, 'won', s.won, 'lost', s.lost);
   assert.ok(alive < 170, 'the world should consolidate over time');
+});
+
+test('the economy is country-wide: a captured province earns at the new owner\'s levels', () => {
+  WC.init(MAP, seeded(7));
+  const s = WC.newGame('sau');
+  s.nations.sau.sec.ind = 5;
+  const oil = WC.IDS().find(r => WC.REG()[r].res === 'oil' && WC.REG()[r].nat === 'irq');
+  const before = WC.regionIncome(s, oil);
+  WC.setOwner(s, oil, 'sau');
+  assert.ok(WC.regionIncome(s, oil) > before, 'Saudi industry applies to the captured Iraqi oil');
 });
