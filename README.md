@@ -37,6 +37,8 @@ node --test tests/*.test.js
 ## Contributing
 Ideas and bug reports are welcome as GitHub issues. Changes come in through pull requests, and the tests must pass.
 
+Codex reviews every pull request using `AGENTS.md` and `SECURITY.md`, Claude fixes what it finds, then Claude does one final review. The steps are in `CLAUDE.md`.
+
 ## Credits
 - Map data: [Natural Earth](https://www.naturalearthdata.com), public domain.
 - Fonts: Barlow, Barlow Condensed and Cinzel from Google Fonts, under the SIL Open Font License.
