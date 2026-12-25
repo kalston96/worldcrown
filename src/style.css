@@ -138,3 +138,6 @@ input[type=range]{width:100%;height:36px;accent-color:var(--gold)}
 @media (min-width:760px){#panel{max-height:40dvh}.card{align-self:center}}
 @media (prefers-reduced-motion:reduce){#endturn::after,.treasury.up,.treasury.down,#gpop.go{animation:none}#map path.flash{animation:none}#toast{transition:none}#map path.rg{transition:none}}
 .zoom,#endturn,#toast{z-index:1}
+.score{margin-top:12px;padding:12px;border-radius:12px;background:#f5b82e14;border:1px solid #f5b82e40}
+.score label{display:block;font-size:14px;color:var(--mute);margin-bottom:6px}
+.score input{width:100%;font:600 18px Barlow;padding:10px 12px;border-radius:10px;border:1px solid #ffffff30;background:var(--panel2);color:var(--ink)}
