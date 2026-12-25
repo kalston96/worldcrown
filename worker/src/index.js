@@ -35,6 +35,7 @@ const rnd = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toStr
 
 export class Hub {
   constructor(state) {
+    this.storage = state.storage;
     this.sql = state.storage.sql;
     this.online = new Map(); // sid -> last ping time, kept in memory so pings cost no writes
     this.sql.exec(`CREATE TABLE IF NOT EXISTS games (gid TEXT PRIMARY KEY, token TEXT, nat TEXT, diff TEXT, started INTEGER, finished INTEGER DEFAULT 0);
@@ -48,11 +49,21 @@ export class Hub {
     for (const [k, t] of this.online) if (now - t > LIMITS.onlineWindowMs) this.online.delete(k);
     return this.online.size;
   }
-  limited(ip, kind, max, now) {
+  // Rate limits only read the current hour, so older rows are deleted at the next hour mark,
+  // by an alarm that runs even when no one is playing. A hashed IP is kept at most about an hour.
+  async limited(ip, kind, max, now) {
     const hour = Math.floor(now / 3600000);
+    this.sql.exec('DELETE FROM rate WHERE hour < ?', hour);
     this.sql.exec('INSERT INTO rate (ip, kind, hour, n) VALUES (?, ?, ?, 1) ON CONFLICT (ip, kind, hour) DO UPDATE SET n = n + 1', ip, kind, hour);
     const n = this.sql.exec('SELECT n FROM rate WHERE ip = ? AND kind = ? AND hour = ?', ip, kind, hour).one().n;
+    if ((await this.storage.getAlarm()) === null) await this.storage.setAlarm((hour + 1) * 3600000 + 1000);
     return n > max;
+  }
+  async alarm() {
+    const hour = Math.floor(Date.now() / 3600000);
+    this.sql.exec('DELETE FROM rate WHERE hour < ?', hour);
+    const left = this.sql.exec('SELECT MIN(hour) AS m FROM rate').one().m;
+    if (left !== null && left !== undefined) await this.storage.setAlarm((left + 1) * 3600000 + 1000);
   }
   async fetch(req) {
     const url = new URL(req.url), now = Date.now(), ip = req.headers.get('x-ip') || '', day = dayKey(now);
@@ -67,8 +78,7 @@ export class Hub {
     if (url.pathname === '/start') {
       const nat = cleanNat(body.nat), diff = DIFFS.includes(body.diff) ? body.diff : null;
       if (!nat || !diff) return json({ error: 'bad country' }, 400);
-      if (this.limited(ip, 'start', LIMITS.startsPerHour, now)) return json({ error: 'slow down' }, 429);
-      this.sql.exec('DELETE FROM rate WHERE hour < ?', Math.floor(now / 3600000) - 2);
+      if (await this.limited(ip, 'start', LIMITS.startsPerHour, now)) return json({ error: 'slow down' }, 429);
       const gid = rnd(12), token = rnd(16);
       this.sql.exec('INSERT INTO games (gid, token, nat, diff, started) VALUES (?, ?, ?, ?, ?)', gid, token, nat, diff, now);
       this.sql.exec('INSERT INTO daily (day, starts) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET starts = starts + 1', day);
@@ -76,7 +86,7 @@ export class Hub {
       return json({ gid, token });
     }
     if (url.pathname === '/finish') {
-      if (this.limited(ip, 'finish', LIMITS.finishesPerHour, now)) return json({ error: 'slow down' }, 429);
+      if (await this.limited(ip, 'finish', LIMITS.finishesPerHour, now)) return json({ error: 'slow down' }, 429);
       const name = cleanName(body.name);
       if (!name) return json({ error: 'Pick a name of 2 to 16 letters or numbers.' }, 400);
       const game = this.sql.exec('SELECT * FROM games WHERE gid = ?', String(body.gid || '')).toArray()[0];
@@ -99,7 +109,6 @@ export class Hub {
       const week = dayKey(now - 6 * 86400000);
       const picks = this.sql.exec('SELECT nat, SUM(n) AS n FROM picks WHERE day >= ? GROUP BY nat ORDER BY n DESC LIMIT 10', week).toArray();
       const totals = this.sql.exec('SELECT COUNT(*) AS games, SUM(finished > 0) AS wins FROM games').one();
-      this.sql.exec('DELETE FROM rate WHERE hour < ?', Math.floor(now / 3600000) - 2);
       return json({ online: this.countOnline(now), days, picks, totals });
     }
     return json({ error: 'not found' }, 404);

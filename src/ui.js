@@ -223,6 +223,7 @@ async function ping() {
   const sid = sessionId(); if (!sid) return;
   const d = await net('/ping', { sid });
   if (d && typeof d.online === 'number') { online = d.online; if (mode === 'pick') render(); }
+  if (d && S && !S.online && !S.won && !S.lost) registerGame(); // the first try failed, so try again now we're back online
 }
 const onlineLine = () => (online !== null ? `<p class="k">${online} ${online === 1 ? 'player' : 'players'} online now.</p>` : '');
 async function registerGame() {
@@ -232,7 +233,8 @@ async function registerGame() {
 }
 function savedName() { try { return localStorage.getItem('wc-name') || ''; } catch (e) { return ''; } }
 function scoreForm() {
-  if (!API_URL || !S || !S.online || S.online.sent) return '';
+  if (!API_URL || !S || (S.online && S.online.sent)) return '';
+  if (!S.online) return '<p class="k">This game never reached the leaderboard server, so this win can\'t be posted.</p>';
   return `<div class="score"><label for="pname">Your name on the leaderboard</label><input id="pname" maxlength="16" autocomplete="nickname" value="${esc(savedName())}" placeholder="2 to 16 letters">
     <div class="row">${btn('postscore', 'Post my win', `${S.turn} turns, ${difficulty(S.player)}`, 'gold')}</div></div>`;
 }

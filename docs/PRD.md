@@ -32,7 +32,7 @@ Anyone who wants a quick strategy game on their phone. No login, no personal dat
 
 ## Leaderboard and player count (Dec 2026)
 - Free Cloudflare Worker backend (`worker/`). No sign-in: a player types a short name to post a win. Ranked by fewest turns, separate boards for Easy, Normal and Hard countries.
-- Fake scores are limited, not prevented: a server game ID per game, one score per game, checks that turns and provinces are believable and not faster than 1.5 seconds a turn, and rate limits per device.
+- Fake scores are limited, not prevented: a server game ID per game, one score per game, checks that turns and provinces are believable and not faster than 1.5 seconds a turn, and hourly rate limits per hashed IP address (players on one shared network share a limit).
 - Live player count: anyone with the game open in the last two minutes. The owner's private phone stats page shows players online, games started and won per day, the busiest moment each day and the most picked countries.
 - Cost: $0 on Cloudflare's free plan (100,000 requests a day).
 

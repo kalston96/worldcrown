@@ -2,7 +2,7 @@
 
 An original, turn-based world conquest game for your phone's web browser. Pick any real country, grow its economy and army, and take the world by war, trade or diplomacy while computer-run rivals do the same.
 
-No login, no ads, no cookies. Your game saves in your own browser. The only thing sent anywhere is an anonymous "I'm playing" ping for the live player count, and your score if you choose to post a win.
+No login, no ads, no cookies. Your game saves in your own browser. Three things are sent to the game's server, with no name or account: an anonymous "I'm playing" ping for the live player count, the country and difficulty when you start a game (so a win can be checked later), and your score if you choose to post a win.
 
 **Play it:** https://kalston96.github.io/worldcrown/ (works on phones and computers)
 
