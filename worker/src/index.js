@@ -93,14 +93,15 @@ export class Hub {
       const why = checkFinish(game, body, now);
       if (why) return json({ error: why }, 400);
       this.sql.exec('UPDATE games SET finished = ? WHERE gid = ?', now, game.gid);
-      this.sql.exec('INSERT INTO scores (name, nat, diff, turns, provinces, at) VALUES (?, ?, ?, ?, ?, ?)', name, game.nat, game.diff, Number(body.turns), Number(body.provinces), now);
+      const id = this.sql.exec('INSERT INTO scores (name, nat, diff, turns, provinces, at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id', name, game.nat, game.diff, Number(body.turns), Number(body.provinces), now).one().id;
       this.sql.exec('INSERT INTO daily (day, wins) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET wins = wins + 1', day);
-      const rank = this.sql.exec('SELECT COUNT(*) AS n FROM scores WHERE diff = ? AND turns < ?', game.diff, Number(body.turns)).one().n + 1;
+      // Same order as the board: fewer turns first, and an earlier score wins a tie.
+      const rank = this.sql.exec('SELECT COUNT(*) AS n FROM scores WHERE diff = ? AND (turns < ? OR (turns = ? AND id <= ?))', game.diff, Number(body.turns), Number(body.turns), id).one().n;
       return json({ rank, diff: game.diff });
     }
     if (url.pathname === '/leaderboard') {
       const boards = {};
-      for (const d of DIFFS) boards[d] = this.sql.exec('SELECT name, nat, turns, at FROM scores WHERE diff = ? ORDER BY turns ASC, at ASC LIMIT 20', d).toArray();
+      for (const d of DIFFS) boards[d] = this.sql.exec('SELECT name, nat, turns, at FROM scores WHERE diff = ? ORDER BY turns ASC, at ASC, id ASC LIMIT 20', d).toArray();
       return json({ boards, online: this.countOnline(now) });
     }
     if (url.pathname === '/stats') {
