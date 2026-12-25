@@ -1,0 +1,35 @@
+name: api
+# Deploys the leaderboard backend in worker/ to Cloudflare Workers (free plan).
+# Needs three repository secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and STATS_KEY.
+# Without them this job skips, and the game keeps working offline.
+on:
+  push:
+    branches: [main]
+    paths: ['worker/**', '.github/workflows/api.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip when Cloudflare isn't set up yet
+        if: env.HAS_TOKEN != 'true'
+        run: echo "No CLOUDFLARE_API_TOKEN secret yet, so nothing to deploy."
+      - name: Deploy to Cloudflare
+        if: env.HAS_TOKEN == 'true'
+        id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          secrets: STATS_KEY
+        env:
+          STATS_KEY: ${{ secrets.STATS_KEY }}
+      - name: Show the backend address
+        if: env.HAS_TOKEN == 'true'
+        run: echo "Backend address ${{ steps.deploy.outputs.deployment-url }}" | tee -a "$GITHUB_STEP_SUMMARY"

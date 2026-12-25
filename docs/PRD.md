@@ -30,11 +30,17 @@ Anyone who wants a quick strategy game on their phone. No login, no personal dat
 ## Public play link (Dec 2026)
 - Anyone can play on a phone or computer at the GitHub Pages link; each merge to main republishes it.
 
+## Leaderboard and player count (Dec 2026)
+- Free Cloudflare Worker backend (`worker/`). No sign-in: a player types a short name to post a win. Ranked by fewest turns, separate boards for Easy, Normal and Hard countries.
+- Fake scores are limited, not prevented: a server game ID per game, one score per game, checks that turns and provinces are believable and not faster than 1.5 seconds a turn, and rate limits per device.
+- Live player count: anyone with the game open in the last two minutes. The owner's private phone stats page shows players online, games started and won per day, the busiest moment each day and the most picked countries.
+- Cost: $0 on Cloudflare's free plan (100,000 requests a day).
+
 ## Future ideas (icebox)
 Attack or move from many provinces at once, alliances, difficulty setting, sound and battle animation, achievements, game speed (auto-end turns), nation flags and custom names, tech or policy tree, multiplayer with a friend, an offline home-screen app.
 
 ## Connections
-None. Single HTML page; fonts from Google Fonts.
+Google Fonts for the type, and the free Cloudflare Worker for the leaderboard and player count (optional; the game plays without it).
 
 ## Hosting and cost
 Preview on a claude.ai link: $0/month. Public GitHub repo: $0. Public play link on GitHub Pages: $0.

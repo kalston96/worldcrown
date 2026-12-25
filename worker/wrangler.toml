@@ -1,0 +1,13 @@
+# Worldcrown's small free backend: leaderboard, live player count and the owner's stats page.
+# Runs on Cloudflare Workers (free plan) with one SQLite-backed Durable Object.
+name = "worldcrown-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]

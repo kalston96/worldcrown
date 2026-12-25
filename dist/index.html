@@ -147,6 +147,9 @@ input[type=range]{width:100%;height:36px;accent-color:var(--gold)}
 @media (min-width:760px){#panel{max-height:40dvh}.card{align-self:center}}
 @media (prefers-reduced-motion:reduce){#endturn::after,.treasury.up,.treasury.down,#gpop.go{animation:none}#map path.flash{animation:none}#toast{transition:none}#map path.rg{transition:none}}
 .zoom,#endturn,#toast{z-index:1}
+.score{margin-top:12px;padding:12px;border-radius:12px;background:#f5b82e14;border:1px solid #f5b82e40}
+.score label{display:block;font-size:14px;color:var(--mute);margin-bottom:6px}
+.score input{width:100%;font:600 18px Barlow;padding:10px 12px;border-radius:10px;border:1px solid #ffffff30;background:var(--panel2);color:var(--ink)}
 
 </style>
 </head>
@@ -782,6 +785,55 @@ function setGold(v) {
 }
 const COIN = '<i class="coin"></i>';
 
+// ---------- online: leaderboard and live player count ----------
+// API_URL is the address of the free Cloudflare backend in worker/. Empty means play offline.
+const API_URL = '/*API*/'.startsWith('/*') ? '' : '/*API*/';
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let online = null;
+async function net(path, body) {
+  if (!API_URL || typeof fetch !== 'function') return null;
+  try {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null, t = ctl && setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(API_URL + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: ctl && ctl.signal } : { signal: ctl && ctl.signal });
+    if (t) clearTimeout(t);
+    const d = await r.json().catch(() => null);
+    return d ? Object.assign(d, { _ok: r.ok }) : null;
+  } catch (e) { return null; }
+}
+function sessionId() {
+  try { let v = sessionStorage.getItem('wc-sid'); if (!v) { v = Array.from({ length: 24 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join(''); sessionStorage.setItem('wc-sid', v); } return v; }
+  catch (e) { return null; }
+}
+async function ping() {
+  if (!API_URL || (typeof document.visibilityState === 'string' && document.visibilityState !== 'visible')) return;
+  const sid = sessionId(); if (!sid) return;
+  const d = await net('/ping', { sid });
+  if (d && typeof d.online === 'number') { online = d.online; if (mode === 'pick') render(); }
+}
+const onlineLine = () => (online !== null ? `<p class="k">${online} ${online === 1 ? 'player' : 'players'} online now.</p>` : '');
+async function registerGame() {
+  if (!S || S.online) return;
+  const d = await net('/start', { nat: S.player, diff: difficulty(S.player) });
+  if (d && d.gid && S) { S.online = { gid: String(d.gid), token: String(d.token) }; save(); }
+}
+function savedName() { try { return localStorage.getItem('wc-name') || ''; } catch (e) { return ''; } }
+function scoreForm() {
+  if (!API_URL || !S || !S.online || S.online.sent) return '';
+  return `<div class="score"><label for="pname">Your name on the leaderboard</label><input id="pname" maxlength="16" autocomplete="nickname" value="${esc(savedName())}" placeholder="2 to 16 letters">
+    <div class="row">${btn('postscore', 'Post my win', `${S.turn} turns, ${difficulty(S.player)}`, 'gold')}</div></div>`;
+}
+async function boardHtml() {
+  const d = await net('/leaderboard');
+  if (!d || !d.boards) return `<h3>Leaderboard</h3><p class="k">${API_URL ? "The leaderboard can't be reached right now. Try again in a minute." : 'The leaderboard works on the public play link.'}</p><div class="row">${btn('closemodal', 'Close', '', 'gold')}</div>`;
+  const NAMES = WC.NAT();
+  const board = (diff) => {
+    const rows = (d.boards[diff] || []).slice(0, 20);
+    return `<div class="k" style="margin-top:12px">${diff} countries</div>` + (rows.length ? rows.map((x, i) => `<div class="rank"><span class="num k">${i + 1}</span><span></span><span>${esc(x.name)} <small class="k">${esc(NAMES[x.nat] ? NAMES[x.nat].n : String(x.nat).toUpperCase())}</small></span><span class="num">${esc(x.turns)}</span><span class="k">turns</span></div>`).join('') : '<p class="k">No wins yet. Be the first.</p>');
+  };
+  return `<h3>Leaderboard</h3><p class="k">Fewest turns to win.${typeof d.online === 'number' ? ` ${d.online} playing now.` : ''}</p>${['Hard', 'Normal', 'Easy'].map(board).join('')}<div class="row">${btn('closemodal', 'Close', '', 'gold')}</div>`;
+}
+
+
 // ---------- battle effects ----------
 function battleFx(from, to, won, lossA, lossD) {
   const A = REG[from], C = REG[to], k = view.k;
@@ -867,7 +919,7 @@ function panelPick() {
   if (!pickNid) {
     const saved = load();
     panel.innerHTML = `<h2>Choose your nation</h2><p class="lead">Tap any country on the map to lead it. Bigger nations are easier.</p>
-      <div class="row">${saved ? btn('continue', 'Continue saved game', `${saved.nations[saved.player].name}, turn ${saved.turn}`, 'gold') : ''}${btn('rules', 'How to play')}</div>`;
+      ${onlineLine()}<div class="row">${saved ? btn('continue', 'Continue saved game', `${saved.nations[saved.player].name}, turn ${saved.turn}`, 'gold') : ''}${btn('rules', 'How to play')}${API_URL ? btn('leaderboard', 'Leaderboard') : ''}</div>`;
     return;
   }
   const regs = IDS.filter(r => REG[r].nat === pickNid), d = difficulty(pickNid), nm = NAT[pickNid].n;
@@ -1032,20 +1084,30 @@ const RULES = `<h3>How to play</h3><ul>
 function afterChange() { save(); checkEnd(); render(); }
 function checkEnd() {
   if (S.lost) { showModal(`<h1>Fallen</h1><p class="lead">${nat(S.player).name} has been conquered on turn ${S.turn}.</p><div class="row">${btn('newgame', 'Try again', '', 'gold')}</div>`); try { localStorage.removeItem(SAVE); } catch (e) {} return true; }
-  if (S.won && !S.keepGoing) { showModal(`<div class="splash">${CROWN}<h1>Worldcrown</h1></div><p class="lead">${nat(S.player).name} rules the world after ${S.turn} turns, holding ${mineIds().length} of ${IDS.length} provinces.</p><div class="row">${btn('keep', 'Finish the job')}${btn('newgame', 'New game', '', 'gold')}</div>`); return true; }
+  if (S.won && !S.keepGoing) { showModal(`<div class="splash">${CROWN}<h1>Worldcrown</h1></div><p class="lead">${nat(S.player).name} rules the world after ${S.turn} turns, holding ${mineIds().length} of ${IDS.length} provinces.</p>${scoreForm()}<div class="row">${btn('keep', 'Finish the job')}${btn('newgame', 'New game', '', 'gold')}</div>`); return true; }
   return false;
 }
 const ACT = {
   rules: () => showModal(RULES),
+  leaderboard: async () => { showModal('<h3>Leaderboard</h3><p class="k">Loading...</p>'); showModal(await boardHtml()); },
+  postscore: async () => {
+    const inp = $('pname'), name = inp ? inp.value.trim() : '';
+    if (name.length < 2) { toast('Pick a name of 2 to 16 letters or numbers.', 'bad'); return; }
+    try { localStorage.setItem('wc-name', name); } catch (e) {}
+    if (!S || !S.online) return;
+    const o = S.online, d = await net('/finish', { gid: o.gid, token: o.token, name, nat: S.player, turns: S.turn, provinces: mineIds().length });
+    if (d && d._ok && d.rank) { o.sent = true; save(); toast(`Posted! You're number ${d.rank} on the ${d.diff} board.`, 'good'); showModal(await boardHtml()); }
+    else toast(d && d.error ? `Couldn't post: ${d.error}.` : "Couldn't reach the leaderboard. Try again in a minute.", 'bad');
+  },
   economy: () => { if (S) showModal(econHtml()); },
   upgrade: k => { if (WC.upgrade(S, S.player, k)) { toast(`${SEC[k].name} is now level ${nat(S.player).sec[k]}`, 'good'); save(); render(); showModal(econHtml()); } },
   deal: () => { const id = S.owner[sel], ok = WC.proposeDeal(S, id); if (ok === null) return; toast(ok ? `Trade deal signed with ${nat(id).name}.` : `${nat(id).name} won't trade with you yet. Try a gift.`, ok ? 'good' : 'bad'); afterChange(); },
   canceldeal: a => { const id = a || S.owner[sel]; WC.cancelDeal(S, id); toast(`Trade with ${nat(id).name} ended.`, 'bad'); save(); render(); if (a) showModal(econHtml()); },
-  continue: () => { S = load(); if (!S) return; hideModal(); mode = 'play'; sel = null; render(); fitTo(homeIds()); },
+  continue: () => { S = load(); if (!S) return; hideModal(); mode = 'play'; sel = null; render(); fitTo(homeIds()); registerGame(); },
   unpick: () => { pickNid = null; render(); },
   start: () => {
     S = WC.newGame(pickNid); mode = 'play'; sel = null; pickNid = null; save(); render(); fitTo(homeIds());
-    showModal(RULES);
+    showModal(RULES); registerGame();
   },
   close: () => { sel = null; render(); },
   recruit: () => { if (WC.recruit(S, sel)) { toast(`+${WC.RECRUIT.n} troops in ${REG[sel].n}`); afterChange(); } },
@@ -1068,7 +1130,7 @@ const ACT = {
   annex: () => { const id = S.owner[sel], name = nat(id).name, rs = WC.owned(S, id); if (WC.annex(S, id)) { rs.forEach(flash); toast(`${name} joined your empire.`, 'good'); afterChange(); } },
   report: () => showModal(S.last ? reportHtml(S.last) : '<h3>No report yet</h3><p class="k">End your first turn to see what the world did.</p><div class="row">' + btn('closemodal', 'Close', '', 'gold') + '</div>'),
   ranks: () => showModal(ranksHtml()),
-  menu: () => showModal(`<h3>Menu</h3><div class="row">${btn('rules', 'How to play')}${btn('ranks', 'Rankings')}</div><div class="row">${btn('askreset', 'New game', 'Ends this one', 'red')}${btn('closemodal', 'Close', '', 'gold')}</div>`),
+  menu: () => showModal(`<h3>Menu</h3><div class="row">${btn('rules', 'How to play')}${btn('ranks', 'Rankings')}${btn('leaderboard', 'Leaderboard')}</div><div class="row">${btn('askreset', 'New game', 'Ends this one', 'red')}${btn('closemodal', 'Close', '', 'gold')}</div>`),
   askreset: () => showModal(`<h3>Start over?</h3><p class="k">Your current game will be lost.</p><div class="row">${btn('newgame', 'Yes, new game', '', 'red')}${btn('closemodal', 'Keep playing', '', 'gold')}</div>`),
   newgame: () => { try { localStorage.removeItem(SAVE); } catch (e) {} S = null; mode = 'pick'; sel = null; pickNid = null; hideModal(); render(); fitWorld(); },
   keep: () => { S.keepGoing = true; save(); hideModal(); },
@@ -1101,6 +1163,7 @@ function splash() {
     <div class="row">${btn('rules', 'How to play')}</div></div>`);
 }
 requestAnimationFrame(() => { fitWorld(); render(); splash(); });
+if (API_URL) { ping(); setInterval(ping, 60000); document.addEventListener('visibilitychange', ping); }
 }
 
 </script>
