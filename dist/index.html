@@ -812,10 +812,15 @@ async function ping() {
   if (d && S && !S.online && !S.won && !S.lost) registerGame(); // the first try failed, so try again now we're back online
 }
 const onlineLine = () => (online !== null ? `<p class="k">${online} ${online === 1 ? 'player' : 'players'} online now.</p>` : '');
+let registering = null; // the game whose /start request is still on its way
 async function registerGame() {
-  if (!S || S.online) return;
-  const d = await net('/start', { nat: S.player, diff: difficulty(S.player) });
-  if (d && d.gid && S) { S.online = { gid: String(d.gid), token: String(d.token) }; save(); }
+  if (!S || S.online || registering === S) return;
+  // Keep hold of this game: on a slow connection the player may start another one before the
+  // answer arrives, and that answer must not be attached to the new game.
+  const game = S; registering = game;
+  const d = await net('/start', { nat: game.player, diff: difficulty(game.player) });
+  if (registering === game) registering = null;
+  if (d && d.gid && S === game && !game.online) { game.online = { gid: String(d.gid), token: String(d.token) }; save(); }
 }
 function savedName() { try { return localStorage.getItem('wc-name') || ''; } catch (e) { return ''; } }
 function scoreForm() {
