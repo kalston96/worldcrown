@@ -106,7 +106,7 @@ export class Hub {
       const week = dayKey(now - 6 * 86400000);
       const picks = this.sql.exec('SELECT nat, SUM(n) AS n FROM picks WHERE day >= ? GROUP BY nat ORDER BY n DESC LIMIT 10', week).toArray();
       const totals = this.sql.exec('SELECT COUNT(*) AS games, SUM(finished > 0) AS wins FROM games').one();
-      return json({ online: this.online.count(now), days, picks, totals });
+      return json({ online: this.online.count(now), today: day, week, days, picks, totals });
     }
     return json({ error: 'not found' }, 404);
   }

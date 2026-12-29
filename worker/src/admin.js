@@ -20,8 +20,9 @@ async function load() {
   if (!key) return ask('');
   const r = await fetch('/stats', { headers: { 'x-stats-key': key } });
   if (r.status === 401) { localStorage.removeItem('wc-stats-key'); return ask('That key did not match.'); }
-  const d = await r.json(), today = d.days[0] || { starts: 0, wins: 0, peak: 0 };
-  const week = d.days.slice(0, 7).reduce((a, x) => ({ starts: a.starts + x.starts, wins: a.wins + x.wins }), { starts: 0, wins: 0 });
+  // Days with no activity have no row, so match rows by date instead of taking the newest ones.
+  const d = await r.json(), today = d.days.find(x => x.day === d.today) || { starts: 0, wins: 0, peak: 0 };
+  const week = d.days.filter(x => x.day >= d.week).reduce((a, x) => ({ starts: a.starts + x.starts, wins: a.wins + x.wins }), { starts: 0, wins: 0 });
   out.innerHTML = '<div class="big"><div><b>' + esc(d.online) + '</b><small>playing now</small></div><div><b>' + esc(today.starts) + '</b><small>games today</small></div><div><b>' + esc(week.starts) + '</b><small>games this week</small></div></div>' +
     '<h2>Last 14 days</h2><table><tr><th>Day</th><th>Games</th><th>Wins</th><th>Most at once</th></tr>' +
     d.days.map(x => '<tr><td>' + esc(x.day) + '</td><td>' + esc(x.starts) + '</td><td>' + esc(x.wins) + '</td><td>' + esc(x.peak) + '</td></tr>').join('') + '</table>' +
