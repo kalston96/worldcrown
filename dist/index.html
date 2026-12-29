@@ -818,7 +818,7 @@ async function registerGame() {
   // Keep hold of this game: on a slow connection the player may start another one before the
   // answer arrives, and that answer must not be attached to the new game.
   const game = S; registering = game;
-  const d = await net('/start', { nat: game.player, diff: difficulty(game.player) });
+  const d = await net('/start', { nat: game.player, turn: game.turn }); // turn > 1 for a save from before the leaderboard
   if (registering === game) registering = null;
   if (d && d.gid && S === game && !game.online) { game.online = { gid: String(d.gid), token: String(d.token) }; save(); }
 }

@@ -1,4 +1,5 @@
 // Pure checks for the backend, with no Cloudflare APIs, so Node tests can run them.
+import { NATIONS } from './nations.js';
 export const DIFFS = ['Easy', 'Normal', 'Hard'];
 export const LIMITS = { startsPerHour: 30, finishesPerHour: 10, onlineWindowMs: 120000, sessionsPerIp: 3, onlineMax: 5000, minSecondsPerTurn: 1.5, maxGameDays: 60 };
 export const WIN_PROVINCES = 1062; // 60% of 1,770 provinces, matching the game
@@ -12,7 +13,12 @@ export function cleanName(raw) {
   return s;
 }
 
-export function cleanNat(raw) { return typeof raw === 'string' && /^[a-z]{3}$/.test(raw) ? raw : null; }
+// Only a real country of the game counts, and its difficulty comes from the map, not from the player.
+export function cleanNat(raw) { return typeof raw === 'string' && Object.hasOwn(NATIONS, raw) ? raw : null; }
+export const natDiff = nat => NATIONS[nat] || null;
+
+// Turns already played when a game reaches the server (a save from before the leaderboard). New games start at turn 1.
+export function cleanBase(raw) { const t = Number(raw); return Number.isInteger(t) && t >= 1 && t <= 5000 ? t - 1 : 0; }
 
 // Is this finished game believable? Returns '' when it is, or the reason it isn't.
 export function checkFinish(game, body, now) {
@@ -20,12 +26,13 @@ export function checkFinish(game, body, now) {
   if (game.finished) return 'game already scored';
   if (body.token !== game.token) return 'bad token';
   if (body.nat !== game.nat) return 'country does not match';
-  const turns = Number(body.turns), provinces = Number(body.provinces);
-  if (!Number.isInteger(turns) || turns < 10 || turns > 5000) return 'bad turns';
+  const turns = Number(body.turns), provinces = Number(body.provinces), base = Number(game.base) || 0;
+  if (!Number.isInteger(turns) || turns < 10 || turns > 5000 || turns <= base) return 'bad turns';
   if (!Number.isInteger(provinces) || provinces < WIN_PROVINCES || provinces > 1770) return 'not a win';
   const seconds = (now - game.started) / 1000;
   if (seconds > LIMITS.maxGameDays * 86400) return 'game too old';
-  if (seconds < turns * LIMITS.minSecondsPerTurn) return 'too fast';
+  // Only turns played since the game reached the server are timed.
+  if (seconds < (turns - base) * LIMITS.minSecondsPerTurn) return 'too fast';
   return '';
 }
 

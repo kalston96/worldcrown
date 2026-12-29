@@ -1,12 +1,12 @@
 // Worldcrown backend. Routes:
-//   POST /start   {nat, diff}            -> {gid, token}      a new game (counts a start)
+//   POST /start   {nat, turn}            -> {gid, token}      a game reaches the server (counts a start); difficulty comes from the map
 //   POST /ping    {sid}                  -> {online}          "I'm playing" every minute
 //   POST /finish  {gid, token, name, nat, turns, provinces} -> {rank}  a won game
 //   GET  /leaderboard                    -> {boards, online}
 //   GET  /stats   (header x-stats-key)   -> numbers for the owner
 //   GET  /admin                          -> the owner's phone stats page
 // No cookies and no personal data. IP addresses are only hashed for rate limits and never stored raw.
-import { DIFFS, LIMITS, Online, cleanName, cleanNat, checkFinish, dayKey } from './rules.js';
+import { DIFFS, LIMITS, Online, cleanName, cleanNat, natDiff, cleanBase, checkFinish, dayKey } from './rules.js';
 import { ADMIN_HTML } from './admin.js';
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type, x-stats-key' };
@@ -44,6 +44,8 @@ export class Hub {
       CREATE TABLE IF NOT EXISTS daily (day TEXT PRIMARY KEY, starts INTEGER DEFAULT 0, wins INTEGER DEFAULT 0, peak INTEGER DEFAULT 0);
       CREATE TABLE IF NOT EXISTS picks (day TEXT, nat TEXT, n INTEGER DEFAULT 0, PRIMARY KEY (day, nat));
       CREATE TABLE IF NOT EXISTS rate (ip TEXT, kind TEXT, hour INTEGER, n INTEGER DEFAULT 0, PRIMARY KEY (ip, kind, hour));`);
+    // base: turns played before the game reached the server. Added after launch, so older tables get the column here.
+    try { this.sql.exec('ALTER TABLE games ADD COLUMN base INTEGER DEFAULT 0'); } catch { /* already there */ }
   }
   // Rate limits only read the current hour, so older rows are deleted at the next hour mark,
   // by an alarm that runs even when no one is playing. A hashed IP is kept at most about an hour.
@@ -72,11 +74,11 @@ export class Hub {
       return json({ online });
     }
     if (url.pathname === '/start') {
-      const nat = cleanNat(body.nat), diff = DIFFS.includes(body.diff) ? body.diff : null;
+      const nat = cleanNat(body.nat), diff = nat && natDiff(nat), base = cleanBase(body.turn);
       if (!nat || !diff) return json({ error: 'bad country' }, 400);
       if (await this.limited(ip, 'start', LIMITS.startsPerHour, now)) return json({ error: 'slow down' }, 429);
       const gid = rnd(12), token = rnd(16);
-      this.sql.exec('INSERT INTO games (gid, token, nat, diff, started) VALUES (?, ?, ?, ?, ?)', gid, token, nat, diff, now);
+      this.sql.exec('INSERT INTO games (gid, token, nat, diff, started, base) VALUES (?, ?, ?, ?, ?, ?)', gid, token, nat, diff, now, base);
       this.sql.exec('INSERT INTO daily (day, starts) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET starts = starts + 1', day);
       this.sql.exec('INSERT INTO picks (day, nat, n) VALUES (?, ?, 1) ON CONFLICT (day, nat) DO UPDATE SET n = n + 1', day, nat);
       return json({ gid, token });

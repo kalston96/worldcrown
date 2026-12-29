@@ -49,3 +49,28 @@ test('the live player count is capped per network and in total', async () => {
   assert.strictEqual(o.ping('a9', 'ip1', t0 + 120500), true, 'and free their network slot');
   assert.strictEqual(o.count(t0 + 120500), 2);
 });
+
+test('only real countries register, with the difficulty from the map', async () => {
+  const { cleanNat, natDiff } = await load();
+  const fs = require('node:fs'), path = require('node:path');
+  const nat = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'map.json'), 'utf8')).nat;
+  const tier = t => (t >= 4 ? 'Easy' : t >= 2 ? 'Normal' : 'Hard');
+  for (const [k, v] of Object.entries(nat)) assert.strictEqual(natDiff(k), tier(v.t), `${k} difficulty matches the map (run tools/build.py)`);
+  assert.strictEqual(cleanNat('zzz'), null, 'made-up code');
+  assert.strictEqual(cleanNat('toString'), null);
+  assert.strictEqual(natDiff('idn'), 'Easy', 'Indonesia is never on the Hard board');
+});
+
+test('a save from before the leaderboard is timed from when it reached the server', async () => {
+  const { checkFinish, cleanBase, WIN_PROVINCES } = await load();
+  const t0 = Date.UTC(2026, 11, 1);
+  const ok = { token: 'tok', nat: 'usa', turns: 110, provinces: WIN_PROVINCES };
+  assert.strictEqual(cleanBase(101), 100, 'resumed at turn 101: 100 turns already played');
+  assert.strictEqual(cleanBase(1), 0);
+  assert.strictEqual(cleanBase('x'), 0);
+  const resumed = { gid: 'g', token: 'tok', nat: 'usa', started: t0, finished: 0, base: 100 };
+  assert.strictEqual(checkFinish(resumed, ok, t0 + 20e3), '', '10 turns in 20 seconds is fine');
+  assert.strictEqual(checkFinish(resumed, ok, t0 + 5e3), 'too fast', '10 turns in 5 seconds is not');
+  assert.strictEqual(checkFinish({ ...resumed, base: 0 }, ok, t0 + 20e3), 'too fast', 'a new game still times every turn');
+  assert.strictEqual(checkFinish(resumed, { ...ok, turns: 100 }, t0 + 20e3), 'bad turns', 'must play past where it registered');
+});
