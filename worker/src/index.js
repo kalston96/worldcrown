@@ -66,7 +66,8 @@ export class Hub {
   async fetch(req) {
     const url = new URL(req.url), now = Date.now(), ip = req.headers.get('x-ip') || '', day = dayKey(now);
     let body = {};
-    if (req.method === 'POST') { try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); } }
+    if (req.method === 'POST') { try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'bad json' }, 400); }
     if (url.pathname === '/ping') {
       if (typeof body.sid === 'string' && /^[a-f0-9]{16,32}$/.test(body.sid)) this.online.ping(body.sid, ip, now);
       const online = this.online.count(now);
