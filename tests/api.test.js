@@ -34,3 +34,18 @@ test('the backend win line matches the game', async () => {
   WC.init(MAP);
   assert.strictEqual(WIN_PROVINCES, Math.ceil(WC.IDS().length * WC.WIN_SHARE));
 });
+
+test('the live player count is capped per network and in total', async () => {
+  const { Online } = await load();
+  const t0 = Date.UTC(2026, 11, 1);
+  const o = new Online(3, 5, 120000);
+  for (let i = 0; i < 10; i++) o.ping('a' + i, 'ip1', t0);
+  assert.strictEqual(o.count(t0), 3, 'one network counts at most 3 sessions');
+  assert.strictEqual(o.ping('a0', 'ip1', t0 + 1000), true, 'a counted session keeps pinging');
+  o.ping('b0', 'ip2', t0); o.ping('b1', 'ip2', t0); o.ping('c0', 'ip3', t0);
+  assert.strictEqual(o.count(t0 + 1000), 5, 'the total never passes the cap');
+  assert.strictEqual(o.sessions.size, 5);
+  assert.strictEqual(o.count(t0 + 120500), 1, 'quiet sessions drop out after two minutes');
+  assert.strictEqual(o.ping('a9', 'ip1', t0 + 120500), true, 'and free their network slot');
+  assert.strictEqual(o.count(t0 + 120500), 2);
+});

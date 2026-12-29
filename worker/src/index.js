@@ -6,7 +6,7 @@
 //   GET  /stats   (header x-stats-key)   -> numbers for the owner
 //   GET  /admin                          -> the owner's phone stats page
 // No cookies and no personal data. IP addresses are only hashed for rate limits and never stored raw.
-import { DIFFS, LIMITS, cleanName, cleanNat, checkFinish, dayKey } from './rules.js';
+import { DIFFS, LIMITS, Online, cleanName, cleanNat, checkFinish, dayKey } from './rules.js';
 import { ADMIN_HTML } from './admin.js';
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type, x-stats-key' };
@@ -37,17 +37,13 @@ export class Hub {
   constructor(state) {
     this.storage = state.storage;
     this.sql = state.storage.sql;
-    this.online = new Map(); // sid -> last ping time, kept in memory so pings cost no writes
+    this.online = new Online(); // players online, in memory and capped per hashed IP (see rules.js)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS games (gid TEXT PRIMARY KEY, token TEXT, nat TEXT, diff TEXT, started INTEGER, finished INTEGER DEFAULT 0);
       CREATE TABLE IF NOT EXISTS scores (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, nat TEXT, diff TEXT, turns INTEGER, provinces INTEGER, at INTEGER);
       CREATE INDEX IF NOT EXISTS scores_rank ON scores (diff, turns, at);
       CREATE TABLE IF NOT EXISTS daily (day TEXT PRIMARY KEY, starts INTEGER DEFAULT 0, wins INTEGER DEFAULT 0, peak INTEGER DEFAULT 0);
       CREATE TABLE IF NOT EXISTS picks (day TEXT, nat TEXT, n INTEGER DEFAULT 0, PRIMARY KEY (day, nat));
       CREATE TABLE IF NOT EXISTS rate (ip TEXT, kind TEXT, hour INTEGER, n INTEGER DEFAULT 0, PRIMARY KEY (ip, kind, hour));`);
-  }
-  countOnline(now) {
-    for (const [k, t] of this.online) if (now - t > LIMITS.onlineWindowMs) this.online.delete(k);
-    return this.online.size;
   }
   // Rate limits only read the current hour, so older rows are deleted at the next hour mark,
   // by an alarm that runs even when no one is playing. A hashed IP is kept at most about an hour.
@@ -70,8 +66,8 @@ export class Hub {
     let body = {};
     if (req.method === 'POST') { try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); } }
     if (url.pathname === '/ping') {
-      if (typeof body.sid === 'string' && /^[a-f0-9]{16,32}$/.test(body.sid)) this.online.set(body.sid, now);
-      const online = this.countOnline(now);
+      if (typeof body.sid === 'string' && /^[a-f0-9]{16,32}$/.test(body.sid)) this.online.ping(body.sid, ip, now);
+      const online = this.online.count(now);
       this.sql.exec('INSERT INTO daily (day, peak) VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET peak = MAX(peak, excluded.peak) WHERE excluded.peak > peak', day, online);
       return json({ online });
     }
@@ -102,7 +98,7 @@ export class Hub {
     if (url.pathname === '/leaderboard') {
       const boards = {};
       for (const d of DIFFS) boards[d] = this.sql.exec('SELECT name, nat, turns, at FROM scores WHERE diff = ? ORDER BY turns ASC, at ASC, id ASC LIMIT 20', d).toArray();
-      return json({ boards, online: this.countOnline(now) });
+      return json({ boards, online: this.online.count(now) });
     }
     if (url.pathname === '/stats') {
       if (!req.headers.get('x-stats-ok')) return json({ error: 'wrong key' }, 401);
@@ -110,7 +106,7 @@ export class Hub {
       const week = dayKey(now - 6 * 86400000);
       const picks = this.sql.exec('SELECT nat, SUM(n) AS n FROM picks WHERE day >= ? GROUP BY nat ORDER BY n DESC LIMIT 10', week).toArray();
       const totals = this.sql.exec('SELECT COUNT(*) AS games, SUM(finished > 0) AS wins FROM games').one();
-      return json({ online: this.countOnline(now), days, picks, totals });
+      return json({ online: this.online.count(now), days, picks, totals });
     }
     return json({ error: 'not found' }, 404);
   }
