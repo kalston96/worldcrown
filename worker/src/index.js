@@ -102,7 +102,8 @@ export class Hub {
     }
     if (url.pathname === '/stats') {
       if (!req.headers.get('x-stats-ok')) return json({ error: 'wrong key' }, 401);
-      const days = this.sql.exec('SELECT day, starts, wins, peak FROM daily ORDER BY day DESC LIMIT 14').toArray();
+      // Calendar windows: quiet days have no row, so cut by date rather than taking the newest rows.
+      const days = this.sql.exec('SELECT day, starts, wins, peak FROM daily WHERE day >= ? ORDER BY day DESC', dayKey(now - 13 * 86400000)).toArray();
       const week = dayKey(now - 6 * 86400000);
       const picks = this.sql.exec('SELECT nat, SUM(n) AS n FROM picks WHERE day >= ? GROUP BY nat ORDER BY n DESC LIMIT 10', week).toArray();
       const totals = this.sql.exec('SELECT COUNT(*) AS games, SUM(finished > 0) AS wins FROM games').one();
