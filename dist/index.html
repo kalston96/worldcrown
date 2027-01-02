@@ -787,7 +787,7 @@ const COIN = '<i class="coin"></i>';
 
 // ---------- online: leaderboard and live player count ----------
 // API_URL is the address of the free Cloudflare backend in worker/. Empty means play offline.
-const API_URL = '/*API*/'.startsWith('/*') ? '' : '/*API*/';
+const API_URL = 'https://worldcrown-api.worldcrown.workers.dev'.startsWith('/*') ? '' : 'https://worldcrown-api.worldcrown.workers.dev';
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let online = null;
 async function net(path, body) {
